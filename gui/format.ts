@@ -8,11 +8,21 @@ type I18nLike = {
   Date(ms: number, style: DateStyle): string;
 };
 
-/** Compact token counts: 1.03B, 158.8M, 4.5K, 812. */
-export function formatTokens(I18n: I18nLike, value: number): string {
+/**
+ * Compact token counts with uppercase suffixes: 1.03B, 158.8M, 4.5K, 812.
+ * Done by hand because the host's compact notation renders lowercase suffixes.
+ */
+export function formatTokens(value: number): string {
   if (!Number.isFinite(value) || value === 0) return "0";
-  const digits = value >= 1e9 ? 2 : value >= 1000 ? 1 : 0;
-  return I18n.Number(value, { notation: "compact", maxFraction: digits });
+  const abs = Math.abs(value);
+  const scaled = (n: number, digits: number) => {
+    const text = n.toFixed(digits);
+    return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text;
+  };
+  if (abs >= 1e9) return `${scaled(value / 1e9, 2)}B`;
+  if (abs >= 1e6) return `${scaled(value / 1e6, 1)}M`;
+  if (abs >= 1e3) return `${scaled(value / 1e3, 1)}K`;
+  return String(Math.round(value));
 }
 
 export function formatCount(I18n: I18nLike, value: number): string {

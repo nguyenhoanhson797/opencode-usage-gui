@@ -271,10 +271,12 @@ export default plugin.defineWindow((ctx) => {
       ui.text(subtitle, { size: 12, color: "text-muted" }),
     ]);
 
-  function card(title: string, subtitle: string, children: UiNode[]) {
+  function card(title: string, subtitle: string, children: UiNode[], fullHeight = false) {
     return ui.frame(
       {
         w: "full",
+        // In the 50/50 row both cards take the row's height; stacked they size to content.
+        ...(fullHeight ? { h: "full" as const } : {}),
         grow: 1,
         shrink: true,
         minW: 0,
@@ -399,37 +401,112 @@ export default plugin.defineWindow((ctx) => {
     const totals = state.usage?.totals;
     const hovered =
       state.hoverIndex === undefined ? undefined : days[Math.min(days.length - 1, Math.max(0, state.hoverIndex))];
-    const shown = hovered ?? days[days.length - 1];
     const axisDates =
       days.length <= 1
         ? days.map((d) => d.date)
         : days.length === 2
           ? [days[0].date, days[1].date]
           : [days[0].date, days[Math.floor((days.length - 1) / 2)].date, days[days.length - 1].date];
-    const detail = shown
-      ? `${formatDay(I18n, shown.date)} · ${t("total.tokens")} ${formatTokens(I18n, shown.tokens)} · ${t("total.requests")} ${formatCount(I18n, shown.requests)} · ${t("total.cost")} ${formatCost(I18n, shown.costMicroCents)}`
+    const detail = hovered
+      ? `${formatDay(I18n, hovered.date)} · ${t("total.tokens")} ${formatTokens(hovered.tokens)} · ${t("total.requests")} ${formatCount(I18n, hovered.requests)} · ${t("total.cost")} ${formatCost(I18n, hovered.costMicroCents)}`
       : "";
     const dayCount = Math.max(1, days.length);
     const average = t("chart.average", {
-      tokens: formatTokens(I18n, (totals?.tokens ?? 0) / dayCount),
+      tokens: formatTokens((totals?.tokens ?? 0) / dayCount),
     });
+
+    // Drawn on ui.canvas (not ui.chart) so the value axis uses our compact labels
+    // ("1.5B", "500M") and there is no default series legend.
+    const W = 600;
+    const H = 150;
+    const TOP = 10;
+    const BOTTOM = 6;
+    const max = Math.max(1, ...days.map((d) => d.tokens));
+    const yFor = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
+    const points = days.map((d, i) => ({
+      x: days.length === 1 ? W / 2 : (i / (days.length - 1)) * W,
+      y: yFor(d.tokens),
+    }));
+    const gridY = [yFor(max), yFor(max / 2), yFor(0)];
+    const shapes: CanvasOp[] = [
+      ...gridY.map(
+        (y): CanvasOp => ({
+          kind: "line",
+          from: [0, y],
+          to: [W, y],
+          color: "border-base",
+          width: 1,
+          dash: [6, 8],
+        }),
+      ),
+    ];
+    if (points.length > 1) {
+      shapes.push({
+        kind: "polygon",
+        points: [...points.map((p) => [p.x, p.y]), [W, H], [0, H]],
+        fill: ui.hex("#17a34a2e"),
+      });
+      shapes.push({
+        kind: "polyline",
+        points: points.map((p) => [p.x, p.y]),
+        color: GREEN,
+        width: 2,
+        cap: "round",
+        join: "round",
+      });
+    }
+    const activeIndex =
+      state.hoverIndex === undefined
+        ? points.length - 1
+        : Math.min(points.length - 1, Math.max(0, state.hoverIndex));
+    const active = points[activeIndex];
+    if (active) {
+      if (hovered) {
+        shapes.push({
+          kind: "line",
+          from: [active.x, 0],
+          to: [active.x, H],
+          color: "text-muted",
+          width: 1,
+        });
+      }
+      shapes.push({ kind: "circle", center: [active.x, active.y], radius: 4.5, fill: GREEN });
+    }
+
+    const axisLabel = (value: string) =>
+      ui.text(value, { size: 11, color: "text-muted", tabular: true, textAlign: "end" });
+
     return ui.col({ w: "full", gap: 6 }, [
-      ui.chart({
-        kind: "line",
-        height: 150,
-        hoveredIndex: state.hoverIndex,
-        series: [{ values: days.map((d) => d.tokens), color: GREEN }],
-        onHover: (ev) => {
-          const next =
-            ev.index === undefined || ev.entered === false
-              ? undefined
-              : Math.min(days.length - 1, Math.max(0, ev.index));
-          if (next !== state.hoverIndex) {
-            state.hoverIndex = next;
-            changed.Fire();
-          }
-        },
-      }),
+      ui.row({ w: "full", gap: 8, align: "start" }, [
+        ui.col({ h: H, pt: 3, pb: 3, justify: "between", shrink: false }, [
+          axisLabel(formatTokens(max)),
+          axisLabel(formatTokens(max / 2)),
+          axisLabel("0"),
+        ]),
+        ui.canvas({
+          grow: 1,
+          shrink: true,
+          minW: 0,
+          h: H,
+          viewBox: [0, 0, W, H],
+          shapes,
+          onPointerMove: (ev) => {
+            if (ev.nx === undefined) return;
+            const next =
+              days.length === 1 ? 0 : Math.round(ev.nx * (days.length - 1));
+            if (next !== state.hoverIndex) {
+              state.hoverIndex = Math.min(days.length - 1, Math.max(0, next));
+              changed.Fire();
+            }
+          },
+          onHover: (ev) => {
+            if (!ev.entered && state.hoverIndex !== undefined) {
+              state.hoverIndex = undefined;
+              changed.Fire();
+            }
+          },
+        }),
+      ]),
       ui.row({ w: "full", justify: "between" }, [
         ...axisDates.map((date, i) =>
           ui.text(formatDay(I18n, date), {
@@ -517,32 +594,43 @@ export default plugin.defineWindow((ctx) => {
       const share = (part: number) => (modelRequests > 0 ? (part / modelRequests) * 100 : 0);
       const shareText = (p: number) => (p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`);
 
-      const totalsCard = card(t("card.totals"), t("card.totals.sub"), [
-        row(t("total.tokens"), formatTokens(I18n, totals.tokens), true),
-        row(t("total.requests"), formatCount(I18n, totals.requests)),
-        row(t("total.cost"), formatCost(I18n, totals.costMicroCents)),
-      ]);
-      const modelsCard = card(t("card.models"), t("card.models.sub"), [
-        ...models.map((m) =>
-          ui.col({ w: "full", gap: 4 }, [
-            ui.row({ w: "full", align: "start", gap: 6 }, [
-              ui.text(m.modelID || m.providerID, { grow: 1, shrink: true, minW: 0, truncate: true }),
-              ...(m.providerID
-                ? [ui.text(m.providerID, { color: "text-muted", size: 11, shrink: true })]
-                : []),
-              ui.text(shareText(share(m.requests)), { weight: "semibold", tabular: true }),
+      const sideBySide = props.width >= 480;
+      const totalsCard = card(
+        t("card.totals"),
+        t("card.totals.sub"),
+        [
+          row(t("total.tokens"), formatTokens(totals.tokens), true),
+          row(t("total.requests"), formatCount(I18n, totals.requests)),
+          row(t("total.cost"), formatCost(I18n, totals.costMicroCents)),
+        ],
+        sideBySide,
+      );
+      const modelsCard = card(
+        t("card.models"),
+        t("card.models.sub"),
+        [
+          ...models.map((m) =>
+            ui.col({ w: "full", gap: 4 }, [
+              ui.row({ w: "full", align: "start", gap: 6 }, [
+                ui.text(m.modelID || m.providerID, { grow: 1, shrink: true, minW: 0, truncate: true }),
+                ...(m.providerID
+                  ? [ui.text(m.providerID, { color: "text-muted", size: 11, shrink: true })]
+                  : []),
+                ui.text(shareText(share(m.requests)), { weight: "semibold", tabular: true }),
+              ]),
+              ui.progressBar({ value: Math.max(1, share(m.requests)), max: 100, height: 3, tone: "success" }),
             ]),
-            ui.progressBar({ value: Math.max(1, share(m.requests)), max: 100, height: 3, tone: "success" }),
-          ]),
-        ),
-        ui.divider({}),
-        row(t("row.models"), formatCount(I18n, report?.models?.length ?? 0)),
-        row(t("total.requests"), formatCount(I18n, modelRequests)),
-      ]);
+          ),
+          ui.divider({}),
+          row(t("row.models"), formatCount(I18n, report?.models?.length ?? 0)),
+          row(t("total.requests"), formatCount(I18n, modelRequests)),
+        ],
+        sideBySide,
+      );
 
       children.push(
-        props.width >= 480
-          ? ui.row({ w: "full", gap: 10, align: "start" }, [totalsCard, modelsCard])
+        sideBySide
+          ? ui.row({ w: "full", gap: 10, align: "stretch" }, [totalsCard, modelsCard])
           : ui.col({ w: "full", gap: 10 }, [totalsCard, modelsCard]),
       );
       children.push(ui.text(t("panel.source"), { color: "text-muted", size: 12, wrap: true }));
