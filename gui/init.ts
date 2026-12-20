@@ -779,10 +779,6 @@ export default plugin.defineWindow((ctx) => {
     const win = windowOf(p.entryWindow);
     const range = rangeOf(p.range);
     return ui.col({ w: "full", pad: 16, gap: 20 }, [
-      ui.col({ w: "full", gap: 4 }, [
-        ui.text(t("settings.title"), { size: 20, weight: "semibold" }),
-        ui.text(t("settings.description"), { color: "text-muted", wrap: true }),
-      ]),
       ui.settingsList({ title: t("settings.section.surfaces") }, [
         ui.settingsRow(
           { id: "panel", title: t("settings.panel"), description: t("settings.panel.description") },
