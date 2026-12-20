@@ -332,6 +332,7 @@ export default plugin.defineWindow((ctx) => {
         ui.row({ w: "full", align: "center", gap: 8 }, [
           ui.text(t("limits.account"), { color: "text-muted", size: 11, shrink: true }),
           ui.select({
+            key: "select-account",
             grow: 1,
             shrink: true,
             minW: 0,
@@ -783,6 +784,7 @@ export default plugin.defineWindow((ctx) => {
         ui.settingsRow(
           { id: "panel", title: t("settings.panel"), description: t("settings.panel.description") },
           ui.switch({
+            key: "switch-panel",
             label: t("settings.panel"),
             checked: p.panel,
             onChange: (ev) => setPrefs({ panel: ev.checked ?? !p.panel }),
@@ -791,6 +793,7 @@ export default plugin.defineWindow((ctx) => {
         ui.settingsRow(
           { id: "entry", title: t("settings.entry"), description: t("settings.entry.description") },
           ui.switch({
+            key: "switch-entry",
             label: t("settings.entry"),
             checked: p.entry,
             disabled: !p.panel,
@@ -804,6 +807,7 @@ export default plugin.defineWindow((ctx) => {
             description: t("settings.entryWindow.description"),
           },
           ui.select({
+            key: "select-entry-window",
             label: t("settings.entryWindow"),
             value: win,
             disabled: !p.panel || !p.entry,
@@ -818,6 +822,7 @@ export default plugin.defineWindow((ctx) => {
         ui.settingsRow(
           { id: "range", title: t("settings.range"), description: t("settings.range.description") },
           ui.select({
+            key: "select-range",
             label: t("settings.range"),
             value: range,
             options: RANGES.map((r) => ({ value: r, label: t(`range.${r}`) })),
