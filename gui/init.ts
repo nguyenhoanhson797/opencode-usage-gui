@@ -355,7 +355,7 @@ export default plugin.defineWindow((ctx) => {
         const percent = Math.round(win.usedPercent);
         const until = formatUntil(win.resetsAt, now);
         children.push(
-          ui.col({ w: "full", gap: 5 }, [
+          ui.col({ w: "full", gap: 9 }, [
             ui.row({ w: "full", align: "start" }, [
               ui.text(t(`limits.${win.key}`), { color: "text-muted", grow: 1, shrink: true, minW: 0 }),
               ui.text(`${percent}%`, { weight: "semibold", tabular: true }),
@@ -646,8 +646,8 @@ export default plugin.defineWindow((ctx) => {
     return ui.col({
       w: "full",
       h: "full",
-      pad: 12,
-      gap: 12,
+      pad: 14,
+      gap: 18,
       fill: "bg-base",
       scrollY: true,
     }, children);
