@@ -98,7 +98,7 @@ export type QuotaAccountMethod = "console" | "key";
 
 /** One OpenCode Go account, as a credential OpenCode already stores. */
 export type QuotaAccount = {
-  /** The credential id; `credential.activate` takes the same value. */
+  /** The credential id. Read-only: picking an account never activates it in OpenCode. */
   id: string;
   /** The credential's label, such as "Personal" or "OpenCode Go". */
   label: string;
