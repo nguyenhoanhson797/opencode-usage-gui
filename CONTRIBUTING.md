@@ -23,7 +23,7 @@ If you are unsure, open a discussion or an issue first.
 
 ## Setup
 
-Requires Node.js 22.12+ (Vite 7) and pnpm 11.
+Requires Node.js 22.12+ and pnpm 11.
 
 ```sh
 pnpm install       # installs dev deps
@@ -41,15 +41,16 @@ npm tarball.
 - `src/server/**` runs in OpenCode's server: no runtime dependencies, one RPC registration, and
   network calls only to the Console (or the Go usage route for an API key). Server changes need a
   Desktop restart.
-- `src/gui/**` is the Desktop window bundle. `scripts/build.mjs` uses OpenCode's `gui()` preset, so
-  Solid, Effect and `@opencode/plugin/gui` stay external. Window changes reload when rebuilt.
+- `gui/**` is the Desktop window half (Psychoscript, contract 1.22): `plugin.toml` plus
+  TypeScript source that Desktop type-strips and loads directly — there is no GUI build step.
+  `gui/init.ts` holds the contributions and the RPC state; `gui/locales/` holds the copy.
 - `src/rpc.ts` is the contract, with a Standard Schema check for every input. `src/types.ts` holds
-  the shared shapes. `src/gui/data.ts` holds the window's calls in signals.
+  the shared shapes. The window calls the server through `Server.RpcAsync` from `gui/init.ts`.
 - `scripts/preview.mjs` mirrors the panel, chip and settings markup with sample data. It is a visual
   aid, not a second implementation; update it when those surfaces change.
 
 To add an RPC: add the shape to `types.ts`, the schema and method to `rpc.ts`, the handler to
-`server/index.ts`, and the caller to `gui/data.ts`.
+`server/index.ts`, and the caller to `gui/init.ts`.
 
 ## Rules that keep the privacy claims true
 

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] — 2026-12-20
+
+### Changed
+
+- GUI part migrated from the legacy Electron Solid bundle to Psychoscript (`gui/plugin.toml`,
+  contract 1.22, `@opencode/plugin` 2.6.6). OpenCode 2.6+ ignores the old `.cjs` bundle — the
+  tab, chip and Settings page disappear while the server part keeps loading — so 0.1.x users on
+  OpenCode 2.6+ must update to this release. The first run asks you to approve the `server-rpc`
+  capability.
+- The GUI ships as TypeScript source in `gui/` (Desktop strips types on load); the build now
+  compiles only the server part. No Solid, Vite or Effect dependencies remain.
+
 ## [0.1.1] — 2026-11-19
 
 Documentation-only release.
@@ -49,5 +61,6 @@ First public release.
 - Removed the decorative chevrons from the Limits, Totals and Models cards.
 - Forked from `opencode-quota` and reduced to the OpenCode Go Desktop surface.
 
+[0.2.0]: https://github.com/nguyenhoanhson797/opencode-usage-gui/releases/tag/v0.2.0
 [0.1.1]: https://github.com/nguyenhoanhson797/opencode-usage-gui/releases/tag/v0.1.1
 [0.1.0]: https://github.com/nguyenhoanhson797/opencode-usage-gui/releases/tag/v0.1.0

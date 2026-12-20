@@ -55,7 +55,7 @@ jobs:
       - name: Pack the plugin for the installers
         run: |
           mkdir -p stage/opencode-usage-gui
-          cp -r dist package.json README.md CHANGELOG.md LICENSE stage/opencode-usage-gui/
+          cp -r dist gui package.json README.md CHANGELOG.md LICENSE stage/opencode-usage-gui/
           (cd stage && zip -qr ../opencode-usage-gui.zip opencode-usage-gui)
           (cd stage && tar -czf ../opencode-usage-gui.tar.gz opencode-usage-gui)
           ls -lh opencode-usage-gui.zip opencode-usage-gui.tar.gz

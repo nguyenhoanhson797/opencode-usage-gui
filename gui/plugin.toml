@@ -1,0 +1,11 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "usage-desktop"
+name = "OpenCode Go Usage"
+version = "0.2.0"
+contract = "1.22"
+entry = "init.ts"
+description = "OpenCode Go usage history and plan limits in a side panel, read from the Console"
+capabilities = ["server-rpc"]
+
+[[stores]]
+name = "prefs"

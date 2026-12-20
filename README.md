@@ -12,8 +12,9 @@ This is a fork of [`slkiser/opencode-quota`](https://github.com/slkiser/opencode
 rewritten as a Desktop-only, API-only plugin. It is not the `opencode-usage` CLI and not a
 local session/TPS dashboard; see [How it differs](#how-it-differs).
 
-> **Status:** `0.1.0`, first public release. The Desktop GUI plugin API is still experimental
-> (`./gui-experimental`), so keep Desktop and the plugin in step.
+> **Status:** `0.2.0`. The Desktop GUI plugin API is still experimental
+> (`./gui-experimental`, Psychoscript contract 1.22), so keep Desktop and the plugin in step.
+> OpenCode 2.6+ ignores the legacy Electron bundle from 0.1.x — update the plugin (below).
 
 ## Features
 
@@ -54,9 +55,9 @@ sample data by `pnpm preview`, not from live accounts.
 
 ## Requirements
 
-- **OpenCode Desktop** with GUI plugin support (`./gui-experimental`). Built against
-  `@opencode/plugin` 2.3.2. If **Settings → Extensions → Plugins** does not list the plugin,
-  update Desktop first.
+- **OpenCode Desktop** with GUI plugin support (`./gui-experimental`, Psychoscript contract
+  1.22). Built against `@opencode/plugin` 2.6.6. If **Settings → Extensions → Plugins** does not
+  list the plugin, update Desktop first.
 - An **OpenCode Go** plan and an account OpenCode already stores.
 - A **Console sign-in** for usage history. A Go API key can show limits only, because the
   Console's activity endpoint needs the Console session.
@@ -64,8 +65,8 @@ sample data by `pnpm preview`, not from live accounts.
   Desktop's own narrow layout still shows the panel, and Desktop sessions can use a remote server
   as long as that server loads the plugin.
 
-The package installs **no runtime dependencies**: the server part has none, and the window bundle
-uses the Solid and Effect instances the Desktop app already provides.
+The package installs **no runtime dependencies**: the server part has none, and the GUI part is
+source the Desktop app loads and type-strips itself (`gui/`).
 
 ## Install
 
@@ -233,6 +234,8 @@ injection, and the TUI/CLI parts.
 | Symptom | Check |
 | --- | --- |
 | Plugin is not under Settings → Extensions → Plugins | Check the global folder `~/.config/opencode/plugins/opencode-usage-gui`, or the global `opencode.json(c)`. Run `opencode plugin list`. Desktop lists plugins when its own server is selected. |
+| Plugin listed by the CLI but no tab/chip/Settings page (OpenCode 2.6+) | 0.1.x shipped a legacy Electron GUI bundle, which 2.6+ ignores. Update: `opencode plugin update opencode-usage-gui` (0.2.0+), then approve the plugin when Desktop asks. |
+| Desktop asks to enable the plugin | New GUI parts run only after you approve their capabilities (`server-rpc`). Approval is tied to the plugin files; an update asks again. |
 | `opencode` is not recognized (Windows) | Desktop ships the CLI inside the app: `%LOCALAPPDATA%\Programs\@opencode-aidesktop\resources\opencode-cli.exe`. Put an `opencode.cmd` shim for it in a folder on your `PATH`, or use the release installer, which needs no CLI. |
 | “Sign in to OpenCode Go” | The selected account needs a Console sign-in. Sign in through OpenCode, or pick a Console account in the Limits card. |
 | Limits show, history does not | That account is a Go **API key**; history needs a Console sign-in. |
@@ -246,12 +249,12 @@ injection, and the TUI/CLI parts.
 
 ## Development
 
-Requires Node.js 22.12+ (Vite 7) and pnpm 11 (the repo pins the package manager).
+Requires Node.js 22.12+ and pnpm 11 (the repo pins the package manager).
 
 ```sh
 pnpm install       # installs dev deps
-pnpm typecheck     # tsc --noEmit
-pnpm build         # dist/server/*.js + dist/gui-experimental.cjs
+pnpm typecheck     # server types + gui/ types (Psychoscript contract 1.22)
+pnpm build         # dist/server/*.js (the gui/ folder ships as source, no bundle)
 pnpm preview       # preview/*.html with fixed sample data, no network
 pnpm pack:check    # npm pack --dry-run
 ```
@@ -260,14 +263,16 @@ Notes for contributors:
 
 - `dist/` is generated and ignored by Git. `prepack` typechecks and builds before an npm tarball;
   `pnpm pack:check` shows exactly what npm would ship.
-- The window part is a single CommonJS bundle. `gui()` in `scripts/build.mjs` keeps the app's
-  modules (Solid, Effect, `@opencode/plugin/gui`) external; do not bundle your own copies.
+- The GUI part ships as TypeScript source in `gui/` (Psychoscript, contract 1.22); Desktop
+  type-strips and loads it directly, so there is no GUI bundle to build. Typecheck it with
+  `tsc -p gui/tsconfig.json`.
 - The server part loads once per Desktop start. After changing `src/server/**`, restart Desktop;
-  window changes reload when the bundle is rebuilt.
+  GUI changes reload from the watched `gui/` folder (or the plugin's Reload button).
 - The preview is a styling aid: its markup mirrors the panel, chip and settings components, so update
   it when they change. It uses sample data only.
 - To add an RPC: extend `src/types.ts`, add the schema in `src/rpc.ts`, register it in
-  `src/server/index.ts`, and call it through `src/gui/data.ts`. Validate every input.
+  `src/server/index.ts`, and call it from `gui/init.ts` through `Server.RpcAsync`. Validate
+  every input.
 - Keep the privacy table true: no new hosts, no credential logging, no model-callable tools or
   hooks, and no direct credential/auth-file reads.
 
@@ -282,7 +287,7 @@ and a second account, then verify the tab, chip hover, range buttons, account pi
 docs/                     README screenshots (sample data)
 install.ps1               one-command installer for Windows
 install.sh                one-command installer for macOS and Linux
-scripts/build.mjs         tsc for the server + Vite for the window bundle
+scripts/build.mjs         tsc for the server part (the GUI folder ships as source)
 scripts/preview.mjs       static preview renderer
 src/
   rpc.ts                  RPC contract and Standard Schema validation
@@ -291,18 +296,14 @@ src/
     index.ts              plugin object: one rpc.register
     activity.ts           Console activity: parse, ranges, totals, cache
     quota.ts              Console sign-ins, limits, account grouping
-  gui/
-    index.tsx             tab, chip, command, menu item, settings page
-    panel.tsx             Usage tab and Limits card
-    entry.tsx             limits chip and its hover list
-    settings.tsx          Settings page
-    data.ts               RPC calls held in signals
-    format.ts             numbers, dates, reset times
-    i18n.ts               English and Vietnamese copy
-    style.ts              plugin CSS
+gui/
+  plugin.toml             Psychoscript manifest (contract 1.22, server-rpc capability)
+  init.ts                 window half: tab, chip, command, menu item, settings page, RPC state
+  format.ts               numbers, dates, reset times via the host I18n service
+  locales/                English and Vietnamese copy (JSON)
 ```
 
-`dist/` and `preview/` are generated. The npm tarball contains only `dist/`, `docs/`, `README.md`,
+`dist/` and `preview/` are generated. The npm tarball contains `dist/`, `gui/`, `docs/`, `README.md`,
 `CHANGELOG.md`, `LICENSE` and `package.json`.
 
 ## Contributing
