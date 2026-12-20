@@ -2,7 +2,7 @@
  * The plugin's GUI part for OpenCode Desktop (Psychoscript, contract 1.22): the package's
  * `./gui-experimental` entry points at `./gui/plugin.toml`, and this window half contributes
  * a Usage tab to a session's side panel, a limits chip at the end of the tab strip (beside
- * the new-tab button), a command and a panel-menu entry that open the tab, and a page in
+ * the new-tab button), a command that opens the tab, and a page in
  * Settings. All of it reads the plugin's own server part over RPC (`server-rpc` capability);
  * the window never touches the disk or the network.
  *
@@ -101,7 +101,10 @@ export default plugin.defineWindow((ctx) => {
       timeout: 60,
     });
     if (!res.ok) throw new Error(res.error ?? `RPC ${method} failed`);
-    return res.json as T;
+    // The RPC route wraps the handler output as `{ output: ... }`; unwrap it here so
+    // callers see the method output directly, as the old Electron RPC client did.
+    const body = res.json as { output?: T } | T | undefined;
+    return (body !== null && typeof body === "object" && "output" in body ? body.output : body) as T;
   }
 
   function pickedAccount(): string | undefined {
@@ -807,17 +810,8 @@ export default plugin.defineWindow((ctx) => {
       }),
     );
 
-    handles.push(
-      ctx.AddMenuItem({
-        id: "usage",
-        menu: "session.panel",
-        title: t("panel.title"),
-        icon: "status",
-        when: (sessionId) => !!sessionId && getPrefs().panel,
-        opened: (sessionId) => !!sessionId && Layout.PanelState("usage", sessionId) !== "closed",
-        run: (sessionId) => openPanel(sessionId),
-      }),
-    );
+    // No session.panel menu item: the panel itself is offered in the + menu and the
+    // New tab view as a launcher, so a separate item would list "Usage" twice.
 
     handles.push(
       ctx.AddSlot({
